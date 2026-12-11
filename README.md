@@ -9,6 +9,7 @@ Independent image relay services and compatibility sources.
 - `ter-proxy/`: independent Terrakinc synchronous-to-asynchronous image relay and `ter` task plugin, with its own image and workflow.
 
 - `zerofall-proxy/`: independent ZeroFall Gemini-to-asynchronous image relay and `zerofall` task plugin, with its own image and workflow.
+- `sourcesdata/`: standalone uploadable task plugin for SourcesData’s native async image API; no relay container or image build. Keeps the two public Gemini Preview model names, asynchronous OpenAI Images calls, HTTPS reference URLs and per-output-image settlement. Run `node --test sourcesdata/plugin.test.mjs`; validate upstream image-key permissions and resolution handling before enabling its channel.
 
 Future providers must use a separate top-level directory, build context, image name, and workflow path filter. Changes for one provider must not alter another provider's request handling or release artifact.
 
