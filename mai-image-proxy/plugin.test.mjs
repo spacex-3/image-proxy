@@ -70,7 +70,7 @@ test('customer task uses own ID, hides upstream fields, and signs every artifact
   const content = p.buildContentRequest({ data: body, artifactKey: 'image-2', clientRequest: { method: 'HEAD' } });
   assert.equal(content.credentialless, true);
   assert.equal(content.method, 'HEAD');
-  assert.equal(content.headers, undefined);
+  assert.deepEqual(content.headers, { "User-Agent": "Mozilla/5.0" });
 });
 test('Base64 artifacts re-fetch original field without embedding payload', () => {
   const result = p.buildContentRequest({ data: { result: { data: [{ revised_prompt: 'ignore' }, { b64_json: 'AAAA' }] } }, artifactKey: 'image-1', clientRequest: { method: 'GET' }, upstreamTaskId: 't', baseUrl: 'https://api.sourcesdata.com', apiKey: 'fixture' });

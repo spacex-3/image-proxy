@@ -148,7 +148,7 @@ export function buildContentRequest(ctx) {
   const match = /^image-([1-9][0-9]*)$/.exec(text(ctx.artifactKey));
   const entry = match && imageEntries(ctx.data)[Number(match[1]) - 1];
   if (!entry) throw new Error("artifact_not_found");
-  if (/^https:\/\//i.test(text(entry.url))) return { url: entry.url, method: ctx.clientRequest.method, credentialless: true };
+  if (/^https:\/\//i.test(text(entry.url))) return { url: entry.url, method: ctx.clientRequest.method, headers: { "User-Agent": "Mozilla/5.0" }, credentialless: true };
   if (!text(entry.b64_json)) throw new Error("artifact_not_found");
   const body = object(ctx.data), result = object(body.result);
   const nested = result.data !== undefined && !imageEntries({ data: body.data }).length;
