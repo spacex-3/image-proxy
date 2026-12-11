@@ -83,3 +83,38 @@ test('sync compatibility and immediate async submission response', () => {
   assert.equal(response.created, 42);
   assert.equal(response.data.length, 1);
 });
+
+test('native MAI creates async once, polls saved ID, and preserves mapped models and 2K references', () => {
+  for (const baseUrl of ['https://api.mai-token.com', 'https://api-direct.mai-token.com/v1']) {
+    for (const upstreamModel of ['nano-banana-pro', 'nano-banana2', 'gemini-nano-banana-3']) {
+      const decoded = p.protocols.openai_image.decodeRequest(ctx);
+      const req = p.buildSubmitRequest({ ...decoded, baseUrl, apiKey: 'fixture', upstreamModel });
+      assert.equal(req.url, baseUrl.replace(/\/v1$/, '') + '/v1/images/generations');
+      assert.equal(req.body.async, true);
+      assert.equal(req.body.model, upstreamModel);
+      assert.equal(req.body.quality, '2k');
+      assert.equal(req.body.resolution, '2k');
+      assert.deepEqual(req.body.images, input.images);
+      assert.equal(req.body.size, '1:1');
+      const task = p.parseSubmitResponse({}, { body: { task_id: 'upstream-id', status: 'queued' } });
+      const poll = p.buildQueryRequest({ baseUrl, apiKey: 'fixture', taskId: task.taskId });
+      assert.equal(poll.method, 'GET');
+      assert.equal(poll.url, baseUrl.replace(/\/v1$/, '') + '/v1/images/generations/upstream-id');
+    }
+  }
+});
+test('legacy bridge in-flight tasks keep their original submit and polling contract', () => {
+  const decoded = p.protocols.openai_image.decodeRequest(ctx);
+  const req = p.buildSubmitRequest({ ...decoded, baseUrl: 'http://mai-image-proxy:8080', apiKey: 'fixture', upstreamModel: 'nano-banana-pro' });
+  assert.equal(req.url, 'http://mai-image-proxy:8080/v1/images/generations/async');
+  assert.equal(req.body.async, undefined);
+  assert.equal(req.body.resolution, undefined);
+  assert.equal(p.buildQueryRequest({ baseUrl: 'http://mai-image-proxy:8080', taskId: 'mai_old' }).url, 'http://mai-image-proxy:8080/v1/images/tasks/mai_old');
+});
+test('native media authenticates only to the exact MAI origin', () => {
+  for (const url of ['https://api.mai-token.com/v1/images/t/content', 'https://cdn.example/a', 'https://api.mai-token.com.evil.example/a']) {
+    const req = p.buildContentRequest({ baseUrl: 'https://api.mai-token.com', apiKey: 'fixture', data: { data: [{ url }] }, artifactKey: 'image-1', clientRequest: { method: 'GET' } });
+    if (url === 'https://api.mai-token.com/v1/images/t/content') assert.deepEqual(req.headers, { Authorization: 'Bearer fixture' });
+    else { assert.equal(req.headers, undefined); assert.equal(req.credentialless, true); }
+  }
+});

@@ -1,7 +1,7 @@
-// Independent MAI asynchronous bridge adapter. Customer routes and prices match the image task API.
+// MAI native async adapter, retaining legacy bridge tasks. Customer routes and prices match the image task API.
 const MODELS = ["gemini-3-pro-image-preview", "gemini-3.1-flash-image-preview", "gemini-nano-banana-3"];
 export const meta = {
-  apiVersion: 1, key: "maitoken-image", name: "渠道 3", version: "1.0.1",
+  apiVersion: 1, key: "maitoken-image", name: "渠道 3", version: "1.1.0",
   author: { name: "QuantumNous" }, icon: "Gemini.Color",
   description: { en: "Asynchronous image generation and reference image editing", zh: "异步图片生成与参考图编辑" },
   models: MODELS, fetchMode: "per_task",
@@ -21,6 +21,9 @@ function baseURL(ctx) {
   const value = text(ctx.baseUrl).replace(/\/+$/, "").replace(/\/v1$/, "");
   if (!/^https?:\/\/[^\s/?#@\\]+(?::[0-9]+)?$/i.test(value)) throw new Error("Image channel requires an HTTP(S) API origin");
   return value;
+}
+function nativeAsync(ctx) {
+  return /^https:\/\/api(?:-direct)?\.mai-token\.com$/.test(baseURL(ctx));
 }
 function count(value) {
   const n = value === undefined ? 1 : value;
@@ -74,7 +77,13 @@ export function buildSubmitRequest(ctx) {
   const body = { model: ctx.upstreamModel || ctx.model, prompt: req.prompt, n: req.n, size: req.size, quality: req.quality, response_format: "url" };
   if (req.images && req.images.length) body.images = req.images;
   ["background", "output_format", "layer", "layer_max_count"].forEach(function (key) { if (req[key] !== undefined) body[key] = req[key]; });
-  return { url: baseURL(ctx) + "/v1/images/generations/async", method: "POST", headers: { Authorization: "Bearer " + ctx.apiKey, "Content-Type": "application/json" }, body: body, action: intent.action };
+  const direct = nativeAsync(ctx);
+  if (direct) {
+    body["async"] = true;
+    // Match the already verified bridge payload; the resolution alias is required by some routes.
+    body.resolution = req.quality;
+  }
+  return { url: baseURL(ctx) + (direct ? "/v1/images/generations" : "/v1/images/generations/async"), method: "POST", headers: { Authorization: "Bearer " + ctx.apiKey, "Content-Type": "application/json" }, body: body, action: intent.action };
 }
 export function parseSubmitResponse(ctx, response) {
   const body = object(response.body);
@@ -83,7 +92,7 @@ export function parseSubmitResponse(ctx, response) {
   return { taskId: id, taskData: body };
 }
 export function buildQueryRequest(ctx) {
-  return { url: baseURL(ctx) + "/v1/images/tasks/" + encodeURIComponent(ctx.taskId), method: "GET", headers: { Authorization: "Bearer " + ctx.apiKey } };
+  return { url: baseURL(ctx) + (nativeAsync(ctx) ? "/v1/images/generations/" : "/v1/images/tasks/") + encodeURIComponent(ctx.taskId), method: "GET", headers: { Authorization: "Bearer " + ctx.apiKey } };
 }
 function imageEntries(body) {
   body = object(body);
@@ -148,7 +157,12 @@ export function buildContentRequest(ctx) {
   const match = /^image-([1-9][0-9]*)$/.exec(text(ctx.artifactKey));
   const entry = match && imageEntries(ctx.data)[Number(match[1]) - 1];
   if (!entry) throw new Error("artifact_not_found");
-  if (/^https:\/\//i.test(text(entry.url))) return { url: entry.url, method: ctx.clientRequest.method, credentialless: true };
+  if (/^https:\/\//i.test(text(entry.url))) {
+    if (ctx.baseUrl && nativeAsync(ctx) && entry.url.startsWith(baseURL(ctx) + "/")) {
+      return { url: entry.url, method: ctx.clientRequest.method, headers: { Authorization: "Bearer " + ctx.apiKey } };
+    }
+    return { url: entry.url, method: ctx.clientRequest.method, credentialless: true };
+  }
   if (!text(entry.b64_json)) throw new Error("artifact_not_found");
   const body = object(ctx.data), result = object(body.result);
   const nested = result.data !== undefined && !imageEntries({ data: body.data }).length;
