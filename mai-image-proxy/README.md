@@ -1,0 +1,11 @@
+# MAI image bridge
+
+Private asynchronous bridge for the synchronous MAI image API. The standalone task plugin preserves the existing customer `async: true`, `images: [HTTPS_URL]`, `quality: 1k|2k|4k` and task polling contract. Channel mappings keep the two public Gemini preview model names and map them to the upstream names without `-preview`; Nano Banana 3 retains its name. Model-level retail prices are inherited and completed image payloads determine the billed count.
+
+The service durably queues requests, sends one upstream generation POST, and exposes completed URL results through authenticated polling. Processing requests interrupted by restart fail rather than replaying ambiguous billable work. Queued requests resume. Gateway artifact URLs and the site's media retention remain authoritative; upstream CDN URLs are not guaranteed permanent. Terminal local metadata is pruned after seven days on subsequent submissions.
+
+Configure `UPSTREAM_API_KEY`, independent random `PROXY_API_KEY` (at least 32 characters), `UPSTREAM_BASE_URL` (default `https://api.mai-token.com`), `DATA_PATH` (default `/data`), and `UPSTREAM_WORKERS` (default 4). Run only on the private Docker network, without published ports. Use an independent persistent data volume. Do not place secrets in source control. Queue limit 32, upstream timeout 300 seconds; no automatic generation retry. Only 1K/2K/4K are exposed; 8K is not priced or enabled.
+
+Build through `publish-mai-image-proxy.yml` on GitHub Actions. ARM only pulls a fixed published image. Disable the associated channel to roll back new routing; retain the service/plugin for in-flight task queries. No new-api image or database migration is needed.
+
+Validation: `python3 -m unittest discover -s mai-image-proxy -p '*_test.py'` and `node --test mai-image-proxy/plugin.test.mjs`. Tests cover immediate queued replies, reference/2K forwarding, multiple results, failure redaction, restart without replay, and authentication on submit/query routes. Authentication uses a high-entropy independent secret, constant-time verifier comparison, no URL credentials, and no secret logging. OWASP Authentication and Session Management Cheat Sheets informed these controls; no browser session is created and this is not a full ASVS certification.
