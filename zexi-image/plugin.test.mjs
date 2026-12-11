@@ -12,7 +12,7 @@ for (const model of p.meta.models) test(model + ': async URL references and upst
   assert.equal(request.body.model, model);
   assert.equal(request.body.imageSize, '2K');
   assert.equal(request.body.aspectRatio, '1:1');
-  assert.deepEqual(request.body.image, input.images);
+  assert.deepEqual(request.body.image, input.images[0]);
   assert.equal(request.body.response_format, 'url');
   assert.equal(decoded.requestBody.quality, '2k');
   assert.deepEqual(p.extractUsage(decoded), { n: 1, image_count: 1, quality: '2k', size: '1:1' });
@@ -23,7 +23,7 @@ test('all documented task IDs and query escaping', () => {
   assert.equal(p.buildQueryRequest({ baseUrl: 'https://zexitongxue.com', taskId: 'a/b', apiKey: 'fixture' }).url, 'https://zexitongxue.com/v1/images/tasks/a%2Fb');
 });
 test('reject invalid count, quality, reference and masks before submit', () => {
-  for (const patch of [{ n: 0 }, { n: -1 }, { n: 129 }, { n: 1.5 }, { n: '1' }, { quality: '2K' }, { quality: 'high' }, { quality: '1k', size: '4096x4096' }, { images: ['data:image/png;base64,AAAA'] }, { images: ['https://user:pass@example.com/x'] }, { async: 'true' }, { mask: 'https://example.com/x' }]) {
+  for (const patch of [{ n: 2 }, { images: ["https://example.com/a", "https://example.com/b"] }, { n: 0 }, { n: -1 }, { n: 129 }, { n: 1.5 }, { n: '1' }, { quality: '2K' }, { quality: 'high' }, { quality: '1k', size: '4096x4096' }, { images: ['data:image/png;base64,AAAA'] }, { images: ['https://user:pass@example.com/x'] }, { async: 'true' }, { mask: 'https://example.com/x' }]) {
     assert.throws(() => p.protocols.openai_image.decodeRequest({ ...ctx, body: { kind: 'json', value: { ...input, ...patch } } }));
     assert.throws(() => p.buildSubmitRequest({ model, action: 'image_edit', baseUrl: 'https://zexitongxue.com', requestBody: { ...input, ...patch } }));
   }

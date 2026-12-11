@@ -1,7 +1,7 @@
 // Independent Zexi official banana adapter. Customer routes and prices match the image task API.
 const MODELS = ["gemini-3-pro-image-preview", "gemini-3.1-flash-image-preview"];
 export const meta = {
-  apiVersion: 1, key: "zexi-image", name: "渠道 4", version: "1.0.0",
+  apiVersion: 1, key: "zexi-image", name: "渠道 4", version: "1.0.2",
   author: { name: "QuantumNous" }, icon: "Gemini.Color",
   description: { en: "Asynchronous image generation and reference image editing", zh: "异步图片生成与参考图编辑" },
   models: MODELS, fetchMode: "per_task",
@@ -54,8 +54,11 @@ function decodeImage(ctx) {
   if (body.mask !== undefined) throw new Error("This image channel does not support masks");
   const request = { model: model, prompt: body.prompt, n: count(body.n), quality: quality, size: body.size || "1:1" };
   dimensions(request.size, quality);
+  if (request.n !== 1) throw new Error("This image channel requires n=1");
   if (body.images !== undefined) {
     if (!Array.isArray(body.images)) throw new Error("images must be an array of public HTTPS URLs");
+    // This upstream silently discards array-valued image input. Never accept a request we cannot preserve.
+    if (body.images.length > 1) throw new Error("This backup image channel currently supports one reference image");
     request.images = body.images.map(function (entry) {
       const url = text(typeof entry === "string" ? entry : object(entry).url);
       if (!/^https:\/\/[^\s/?#@\\]+(?:[/?#][^\s\\]*)?$/i.test(url)) throw new Error("images must contain public HTTPS URLs");
@@ -74,7 +77,7 @@ export function buildSubmitRequest(ctx) {
   while (b) { const rest = a % b; a = b; b = rest; }
   const ratio = req.size.includes(":") ? req.size : pixels[0] / a + ":" + pixels[1] / a;
   const body = { model: ctx.upstreamModel || ctx.model, prompt: req.prompt, n: req.n, imageSize: req.quality.toUpperCase(), aspectRatio: ratio, response_format: "url", "async": true };
-  if (req.images && req.images.length) body.image = req.images;
+  if (req.images && req.images.length) body.image = req.images[0];
   return { url: baseURL(ctx) + "/v1/images/generations/async", method: "POST", headers: { Authorization: "Bearer " + ctx.apiKey, "Content-Type": "application/json" }, body: body, action: intent.action };
 }
 export function parseSubmitResponse(ctx, response) {
