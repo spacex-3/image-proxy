@@ -41,6 +41,10 @@ class BridgeTest(unittest.TestCase):
                 store.pool.shutdown(); recovered=Store(directory, 'http://unused', 'unused'); self.assertEqual(recovered.view(job['id']),result); recovered.pool.shutdown()
                 upstream.shutdown();upstream.server_close();thread.join()
 
+    def test_upstream_model_names(self):
+        for model in ('nano-banana-pro', 'nano-banana2', 'gemini-nano-banana-3'):
+            self.assertEqual(normalize({'model': model, 'prompt': 'edit', 'quality': '2k'})['model'], model)
+
     def test_invalid_parameters_and_no_replay(self):
         body={'model':'gemini-nano-banana-3','prompt':'test','quality':'2k'}
         for patch_body in ({'n':-1},{'n':128},{'n':True},{'quality':'8k'},{'images':['https://user:pass@example.com']},{'layer_max_count':7}):

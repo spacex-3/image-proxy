@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-MODELS = {'gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-nano-banana-3'}
+MODELS = {'nano-banana-pro', 'nano-banana2', 'gemini-nano-banana-3'}
 RATIOS = {'auto', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '5:4', '4:5', '21:9'}
 MAX_BODY = 256 * 1024
 
