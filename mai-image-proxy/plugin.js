@@ -1,7 +1,7 @@
 // Independent MAI asynchronous bridge adapter. Customer routes and prices match the image task API.
 const MODELS = ["gemini-3-pro-image-preview", "gemini-3.1-flash-image-preview", "gemini-nano-banana-3"];
 export const meta = {
-  apiVersion: 1, key: "maitoken-image", name: "渠道 3", version: "1.0.0",
+  apiVersion: 1, key: "maitoken-image", name: "渠道 3", version: "1.0.1",
   author: { name: "QuantumNous" }, icon: "Gemini.Color",
   description: { en: "Asynchronous image generation and reference image editing", zh: "异步图片生成与参考图编辑" },
   models: MODELS, fetchMode: "per_task",
@@ -148,7 +148,7 @@ export function buildContentRequest(ctx) {
   const match = /^image-([1-9][0-9]*)$/.exec(text(ctx.artifactKey));
   const entry = match && imageEntries(ctx.data)[Number(match[1]) - 1];
   if (!entry) throw new Error("artifact_not_found");
-  if (/^https:\/\//i.test(text(entry.url))) return { url: entry.url, method: ctx.clientRequest.method, headers: { "User-Agent": "Mozilla/5.0" }, credentialless: true };
+  if (/^https:\/\//i.test(text(entry.url))) return { url: entry.url, method: ctx.clientRequest.method, credentialless: true };
   if (!text(entry.b64_json)) throw new Error("artifact_not_found");
   const body = object(ctx.data), result = object(body.result);
   const nested = result.data !== undefined && !imageEntries({ data: body.data }).length;
